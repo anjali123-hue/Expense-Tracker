@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Expense Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root {
+    --bg: #f5f7fb;
+    --card: white;
+    --text: black;
+}
+
+.dark {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: white;
+}
+
+body {
+    margin:0;
+    font-family:'Segoe UI';
+    background: var(--bg);
+    color: var(--text);
+}
+
+.sidebar {
+    width:220px;
+    height:100vh;
+    background:#1e293b;
+    color:white;
+    position:fixed;
+    padding:20px;
+}
+
+.main { margin-left:240px; padding:20px; }
+
+.card {
+    background: var(--card);
+    padding:20px;
+    border-radius:12px;
+    margin-bottom:20px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.1);
+}
+
+input, select {
+    padding:10px;
+    margin:5px;
+    border-radius:6px;
+    border:1px solid #ccc;
+}
+
+button {
+    padding:10px 15px;
+    background:#22c55e;
+    border:none;
+    color:white;
+    border-radius:6px;
+    cursor:pointer;
+}
+
+.toggle {
+    position:absolute;
+    top:20px;
+    right:20px;
+}
+
+table {
+    width:100%;
+    border-collapse:collapse;
+}
+
+th, td {
+    padding:10px;
+    border-bottom:1px solid #ccc;
+}
+
+/* 🔥 CHART SIZE CONTROL */
+canvas {
+    max-height: 250px;
+}
+</style>
+</head>
+
+<body>
+
+<button class="toggle" onclick="toggleMode()">🌙</button>
+
+<div class="sidebar">
+<h2>💰 Tracker</h2>
+<p>Dashboard</p>
+</div>
+
+<div class="main">
+
+<!-- ADD -->
+<div class="card">
+<h2>Add Expense</h2>
+<form method="POST" action="/add">
+<input name="name" placeholder="Name" required>
+<input name="amount" type="number" step="0.01" placeholder="Amount" required>
+<input name="category" placeholder="Category">
+<input name="date" type="date" required>
+<button>Add</button>
+</form>
+</div>
+
+<!-- FILTER -->
+<div class="card">
+<form method="GET">
+<input name="category" placeholder="Category">
+<input type="date" name="start_date">
+<input type="date" name="end_date">
+<button>Filter</button>
+<a href="/"><button type="button">Reset</button></a>
+</form>
+</div>
+
+<!-- SUMMARY -->
+<div class="card">
+<h3>Month: {{ current_month }}</h3>
+<h3>Total: ₹{{ total }}</h3>
+<h3>Budget: ₹{{ budget }}</h3>
+<h3>Remaining: ₹{{ remaining }}</h3>
+
+{% if total > (0.8 * budget) and total <= budget %}
+<p style="color:orange;">⚠️ Near limit</p>
+{% elif total > budget %}
+<p style="color:red;">🚨 Exceeded</p>
+{% endif %}
+
+<a href="/export"><button>Download CSV</button></a>
+</div>
+
+<!-- TABLE -->
+<div class="card">
+<input id="search" placeholder="Search...">
+
+<table>
+<tr>
+<th>Name</th>
+<th>Amount</th>
+<th>Category</th>
+<th>Date</th>
+<th>Action</th>
+</tr>
+
+{% for e in expenses %}
+<tr>
+<td>{{ e.name }}</td>
+<td>{{ e.amount }}</td>
+<td>{{ e.category }}</td>
+<td>{{ e.date }}</td>
+<td>
+<a href="/edit/{{ e.id }}"><button>Edit</button></a>
+<a href="/delete/{{ e.id }}"><button>Delete</button></a>
+</td>
+</tr>
+{% endfor %}
+</table>
+</div>
+
+<!-- BAR -->
+<div class="card">
+<h3>Category-wise Expenses</h3>
+<div style="width:60%;margin:auto;">
+<canvas id="barChart"></canvas>
+</div>
+</div>
+
+<!-- PIE -->
+<div class="card">
+<h3>Expense Distribution</h3>
+<div style="width:40%;margin:auto;">
+<canvas id="pieChart"></canvas>
+</div>
+</div>
+
+<!-- MONTHLY -->
+<div class="card">
+<h3>Monthly Expense Tracker</h3>
+
+<select id="monthSelect">
+<option value="">All Months</option>
+{% for m in months %}
+<option value="{{ m }}">{{ m }}</option>
+{% endfor %}
+</select>
+
+<div style="width:65%;margin:auto;">
+<canvas id="lineChart"></canvas>
+</div>
+</div>
+
+</div>
+
+<script>
+// DARK MODE
+function toggleMode() {
+    document.body.classList.toggle("dark");
+    localStorage.setItem("theme", document.body.classList.contains("dark") ? "dark" : "light");
+}
+if(localStorage.getItem("theme") === "dark"){
+    document.body.classList.add("dark");
+}
+
+// SEARCH
+document.getElementById("search").addEventListener("keyup", function() {
+    let value = this.value.toLowerCase();
+    document.querySelectorAll("table tr").forEach((row,i)=>{
+        if(i==0) return;
+        row.style.display = row.innerText.toLowerCase().includes(value) ? "" : "none";
+    });
+});
+
+// DATA
+const categories = {{ categories | tojson }};
+const amounts = {{ amounts | tojson }};
+const days = {{ days | tojson }};
+const damounts = {{ damounts | tojson }};
+
+// BAR
+new Chart(barChart, {type:'bar',data:{labels:categories,datasets:[{data:amounts}]}});
+
+// PIE
+new Chart(pieChart, {type:'pie',data:{labels:categories,datasets:[{data:amounts}]}});
+
+// LINE
+let chart;
+
+function renderChart(labels,data){
+    if(chart) chart.destroy();
+    chart = new Chart(lineChart,{
+        type:'line',
+        data:{labels:labels,datasets:[{data:data}]}
+    });
+}
+
+renderChart(days,damounts);
+
+document.getElementById("monthSelect").addEventListener("change", function(){
+    let m=this.value;
+    if(!m) return renderChart(days,damounts);
+
+    let l=[],d=[];
+    for(let i=0;i<days.length;i++){
+        if(days[i].startsWith(m)){
+            l.push(days[i]);
+            d.push(damounts[i]);
+        }
+    }
+    renderChart(l,d);
+});
+</script>
+
+</body>
+</html>

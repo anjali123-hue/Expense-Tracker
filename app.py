@@ -1,0 +1,136 @@
+from flask import Flask, render_template, request, redirect
+import mysql.connector
+
+app = Flask(__name__)
+
+db = mysql.connector.connect(
+    host="cloudserverrds.ch8cwu8q4rlo.ap-south-1.rds.amazonaws.com",
+    user="admin",
+    password="admin_12345",
+    database="cloudserverrds"
+)
+
+BUDGET = 5000
+
+@app.route('/')
+def index():
+    cursor = db.cursor(dictionary=True)
+
+    category = request.args.get('category')
+    start_date = request.args.get('start_date')
+    end_date = request.args.get('end_date')
+
+    query = "SELECT * FROM expenses WHERE 1=1"
+    values = []
+
+    if category and category.strip():
+        query += " AND category=%s"
+        values.append(category)
+
+    if start_date:
+        query += " AND date >= %s"
+        values.append(start_date)
+
+    if end_date:
+        query += " AND date <= %s"
+        values.append(end_date)
+
+    query += " ORDER BY date DESC"
+
+    cursor.execute(query, values)
+    expenses = cursor.fetchall()
+
+    # 🔥 MONTHLY BUDGET CALCULATION
+    cursor.execute("""
+        SELECT DATE_FORMAT(date, '%Y-%m') as month, SUM(amount) as total
+        FROM expenses
+        GROUP BY month
+        ORDER BY month DESC
+        LIMIT 1
+    """)
+    month_data = cursor.fetchone()
+
+    current_month = month_data['month'] if month_data else "N/A"
+    total = float(month_data['total']) if month_data else 0
+    remaining = BUDGET - total
+
+    # CATEGORY CHART
+    cursor.execute("SELECT category, SUM(amount) as total FROM expenses GROUP BY category")
+    data = cursor.fetchall()
+    categories = [d['category'] for d in data]
+    amounts = [float(d['total']) for d in data]
+
+    # MONTH LIST
+    cursor.execute("SELECT DISTINCT DATE_FORMAT(date, '%Y-%m') as month FROM expenses ORDER BY month DESC")
+    mlist = cursor.fetchall()
+    months = [m['month'] for m in mlist]
+
+    # DAILY DATA (FOR MONTH FILTER CHART)
+    cursor.execute("SELECT DATE(date) as day, SUM(amount) as total FROM expenses GROUP BY day")
+    ddata = cursor.fetchall()
+    days = [str(d['day']) for d in ddata]
+    damounts = [float(d['total']) for d in ddata]
+
+    return render_template(
+        "index.html",
+        expenses=expenses,
+        total=total,
+        remaining=remaining,
+        budget=BUDGET,
+        current_month=current_month,
+        categories=categories,
+        amounts=amounts,
+        months=months,
+        days=days,
+        damounts=damounts
+    )
+
+@app.route('/add', methods=['POST'])
+def add():
+    cursor = db.cursor()
+    cursor.execute(
+        "INSERT INTO expenses (name, amount, category, date) VALUES (%s,%s,%s,%s)",
+        (request.form['name'], request.form['amount'], request.form['category'], request.form['date'])
+    )
+    db.commit()
+    return redirect('/')
+
+@app.route('/delete/<int:id>')
+def delete(id):
+    cursor = db.cursor()
+    cursor.execute("DELETE FROM expenses WHERE id=%s", (id,))
+    db.commit()
+    return redirect('/')
+
+@app.route('/edit/<int:id>')
+def edit(id):
+    cursor = db.cursor(dictionary=True)
+    cursor.execute("SELECT * FROM expenses WHERE id=%s", (id,))
+    e = cursor.fetchone()
+    return render_template("edit.html", e=e)
+
+@app.route('/update/<int:id>', methods=['POST'])
+def update(id):
+    cursor = db.cursor()
+    cursor.execute(
+        "UPDATE expenses SET name=%s, amount=%s, category=%s, date=%s WHERE id=%s",
+        (request.form['name'], request.form['amount'], request.form['category'], request.form['date'], id)
+    )
+    db.commit()
+    return redirect('/')
+
+@app.route('/export')
+def export():
+    cursor = db.cursor()
+    cursor.execute("SELECT name, amount, category, date FROM expenses")
+    data = cursor.fetchall()
+
+    csv = "Name,Amount,Category,Date\n"
+    for row in data:
+        csv += f"{row[0]},{row[1]},{row[2]},{row[3]}\n"
+
+    return app.response_class(csv, mimetype='text/csv',
+                              headers={"Content-Disposition": "attachment;filename=expenses.csv"})
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)

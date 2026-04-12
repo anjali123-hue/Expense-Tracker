@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Edit Expense</title>
+
+<style>
+body {
+    margin:0;
+    font-family:'Segoe UI';
+    background:#f5f7fb;
+}
+
+.dark { background:#0f172a; color:white; }
+
+.container {
+    width:400px;
+    margin:80px auto;
+    background:white;
+    padding:30px;
+    border-radius:12px;
+    text-align:center;
+}
+
+.dark .container {
+    background:#1e293b;
+}
+
+input {
+    width:100%;
+    padding:10px;
+    margin-bottom:10px;
+}
+
+button {
+    width:100%;
+    padding:10px;
+    background:#22c55e;
+    color:white;
+    border:none;
+    margin-bottom:10px;
+}
+
+/* 🔥 CENTERED LINK BUTTON STYLE */
+.dashboard-link {
+    display:block;
+    text-align:center;
+    margin-top:10px;
+    text-decoration:none;
+    font-weight:bold;
+    color:#22c55e;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h2>Edit Expense</h2>
+
+<form method="POST" action="/update/{{ e.id }}">
+<input name="name" value="{{ e.name }}">
+<input name="amount" type="number" value="{{ e.amount }}">
+<input name="category" value="{{ e.category }}">
+<input name="date" type="date" value="{{ e.date }}">
+<button>Update</button>
+</form>
+
+<a href="/" class="dashboard-link">⬅ Go to Dashboard</a>
+</div>
+
+<script>
+if(localStorage.getItem("theme")==="dark"){
+    document.body.classList.add("dark");
+}
+</script>
+
+</body>
+</html>
