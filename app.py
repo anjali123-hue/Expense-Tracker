@@ -8,17 +8,25 @@ BUDGET = 5000
 
 # ✅ SAFE DB CONNECTION (FIXED FOR RENDER)
 def get_db():
-    return mysql.connector.connect(
-        host="cloudserverrds.ch8cwu8q4rlo.ap-south-1.rds.amazonaws.com",
-        user="admin",
-        password="admin_12345",
-        database="cloudserverrds"
-    )
+    try:
+        return mysql.connector.connect(
+            host="cloudserverrds.ch8cwu8q4rlo.ap-south-1.rds.amazonaws.com",
+            user="admin",
+            password="admin_12345",
+            database="cloudserverrds",
+            connection_timeout=5   # 🔥 ADDED (VERY IMPORTANT)
+        )
+    except:
+        return None   # 🔥 ADDED
 
 # HOME
 @app.route('/')
 def index():
     db = get_db()
+
+    if db is None:   # 🔥 ADDED
+        return "Database connection failed"
+
     cursor = db.cursor(dictionary=True)
 
     category = request.args.get('category')
@@ -94,6 +102,9 @@ def index():
 @app.route('/add', methods=['POST'])
 def add():
     db = get_db()
+    if db is None:
+        return "Database connection failed"
+
     cursor = db.cursor()
 
     cursor.execute(
@@ -108,6 +119,9 @@ def add():
 @app.route('/delete/<int:id>')
 def delete(id):
     db = get_db()
+    if db is None:
+        return "Database connection failed"
+
     cursor = db.cursor()
 
     cursor.execute("DELETE FROM expenses WHERE id=%s", (id,))
@@ -119,6 +133,9 @@ def delete(id):
 @app.route('/edit/<int:id>')
 def edit(id):
     db = get_db()
+    if db is None:
+        return "Database connection failed"
+
     cursor = db.cursor(dictionary=True)
 
     cursor.execute("SELECT * FROM expenses WHERE id=%s", (id,))
@@ -130,6 +147,9 @@ def edit(id):
 @app.route('/update/<int:id>', methods=['POST'])
 def update(id):
     db = get_db()
+    if db is None:
+        return "Database connection failed"
+
     cursor = db.cursor()
 
     cursor.execute(
@@ -144,6 +164,9 @@ def update(id):
 @app.route('/export')
 def export():
     db = get_db()
+    if db is None:
+        return "Database connection failed"
+
     cursor = db.cursor()
 
     cursor.execute("SELECT name, amount, category, date FROM expenses")
