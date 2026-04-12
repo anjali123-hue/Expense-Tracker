@@ -4,17 +4,21 @@ import os
 
 app = Flask(__name__)
 
-db = mysql.connector.connect(
-    host="cloudserverrds.ch8cwu8q4rlo.ap-south-1.rds.amazonaws.com",
-    user="admin",
-    password="admin_12345",
-    database="cloudserverrds"
-)
-
 BUDGET = 5000
 
+# ✅ SAFE DB CONNECTION (FIXED FOR RENDER)
+def get_db():
+    return mysql.connector.connect(
+        host="cloudserverrds.ch8cwu8q4rlo.ap-south-1.rds.amazonaws.com",
+        user="admin",
+        password="admin_12345",
+        database="cloudserverrds"
+    )
+
+# HOME
 @app.route('/')
 def index():
+    db = get_db()
     cursor = db.cursor(dictionary=True)
 
     category = request.args.get('category')
@@ -41,7 +45,7 @@ def index():
     cursor.execute(query, values)
     expenses = cursor.fetchall()
 
-    # 🔥 MONTHLY BUDGET CALCULATION
+    # MONTHLY BUDGET
     cursor.execute("""
         SELECT DATE_FORMAT(date, '%Y-%m') as month, SUM(amount) as total
         FROM expenses
@@ -66,7 +70,7 @@ def index():
     mlist = cursor.fetchall()
     months = [m['month'] for m in mlist]
 
-    # DAILY DATA (FOR MONTH FILTER CHART)
+    # DAILY DATA
     cursor.execute("SELECT DATE(date) as day, SUM(amount) as total FROM expenses GROUP BY day")
     ddata = cursor.fetchall()
     days = [str(d['day']) for d in ddata]
@@ -86,43 +90,62 @@ def index():
         damounts=damounts
     )
 
+# ADD
 @app.route('/add', methods=['POST'])
 def add():
+    db = get_db()
     cursor = db.cursor()
+
     cursor.execute(
         "INSERT INTO expenses (name, amount, category, date) VALUES (%s,%s,%s,%s)",
         (request.form['name'], request.form['amount'], request.form['category'], request.form['date'])
     )
+
     db.commit()
     return redirect('/')
 
+# DELETE
 @app.route('/delete/<int:id>')
 def delete(id):
+    db = get_db()
     cursor = db.cursor()
+
     cursor.execute("DELETE FROM expenses WHERE id=%s", (id,))
     db.commit()
+
     return redirect('/')
 
+# EDIT PAGE
 @app.route('/edit/<int:id>')
 def edit(id):
+    db = get_db()
     cursor = db.cursor(dictionary=True)
+
     cursor.execute("SELECT * FROM expenses WHERE id=%s", (id,))
     e = cursor.fetchone()
+
     return render_template("edit.html", e=e)
 
+# UPDATE
 @app.route('/update/<int:id>', methods=['POST'])
 def update(id):
+    db = get_db()
     cursor = db.cursor()
+
     cursor.execute(
         "UPDATE expenses SET name=%s, amount=%s, category=%s, date=%s WHERE id=%s",
         (request.form['name'], request.form['amount'], request.form['category'], request.form['date'], id)
     )
+
     db.commit()
     return redirect('/')
 
+# EXPORT CSV
 @app.route('/export')
 def export():
+    db = get_db()
     cursor = db.cursor()
+
     cursor.execute("SELECT name, amount, category, date FROM expenses")
     data = cursor.fetchall()
 
@@ -130,9 +153,13 @@ def export():
     for row in data:
         csv += f"{row[0]},{row[1]},{row[2]},{row[3]}\n"
 
-    return app.response_class(csv, mimetype='text/csv',
-                              headers={"Content-Disposition": "attachment;filename=expenses.csv"})
+    return app.response_class(
+        csv,
+        mimetype='text/csv',
+        headers={"Content-Disposition": "attachment;filename=expenses.csv"}
+    )
 
+# RUN
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port)
