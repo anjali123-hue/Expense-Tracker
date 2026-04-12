@@ -10,14 +10,14 @@ BUDGET = 5000
 def get_db():
     try:
         return mysql.connector.connect(
-            host="cloudserverrds.ch8cwu8q4rlo.ap-south-1.rds.amazonaws.com",
-            user="admin",
-            password="admin_12345",
-            database="cloudserverrds",
-            connection_timeout=5   # 🔥 ADDED (VERY IMPORTANT)
+            host="mysql.railway.internal",        
+            user="root",             
+            password="uMIHnXwWNSuNEnDVRwYgXLHsuopzIbqp",  
+            database="railway",      
+            port=3306                
         )
     except:
-        return None   # 🔥 ADDED
+        return None
 
 # HOME
 @app.route('/')
