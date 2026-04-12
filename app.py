@@ -10,11 +10,11 @@ BUDGET = 5000
 def get_db():
     try:
         return mysql.connector.connect(
-            host="mysql.railway.internal",
-            user="root",
-            password="uMIHnXwWNSuNEnDVRwYgXLHsuopzIbqp",
-            database="railway",
-            port=3306
+            host=os.getenv("MYSQLHOST"),
+            user=os.getenv("MYSQLUSER"),
+            password=os.getenv("MYSQLPASSWORD"),
+            database=os.getenv("MYSQLDATABASE"),
+            port=int(os.getenv("MYSQLPORT", 3306))
         )
     except Exception as e:
         print("DB ERROR:", e)
